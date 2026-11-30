@@ -1,11 +1,28 @@
 ---
-- name: Add apt key
-  ansible.builtin.import_role:
-    name: ansible-role-aptkey
-  vars:
-    aptkey_url: "{{ php_key_url }}"
-    aptkey_name: "{{ php_key_name }}"
-    aptkey_path: "{{ php_key_path }}"
+- name: Check if Sury PHP keyring file exists
+  ansible.builtin.stat:
+    path: "{{ php_key_path }}/{{ php_key_name }}"
+  register: php_keyring_file
+
+- name: Download and install Sury PHP keyring
+  become: true
+  when: not php_keyring_file.stat.exists
+  block:
+    - name: Download Sury keyring .deb package
+      ansible.builtin.get_url:
+        url: "{{ php_key_url }}"
+        dest: "{{ php_key_path_temp }}/{{ php_key_url | basename }}"
+        mode: "0644"
+
+    - name: Install Sury keyring package
+      ansible.builtin.apt:
+        deb: "{{ php_key_path_temp }}/{{ php_key_url | basename }}"
+        state: present
+
+    - name: Remove temporary .deb file
+      ansible.builtin.file:
+        path: "{{ php_key_path_temp }}/{{ php_key_url | basename }}"
+        state: absent
 
 - name: Ensure that repositories are installed
   become: true
